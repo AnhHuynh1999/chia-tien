@@ -32,10 +32,13 @@ CREATE INDEX IF NOT EXISTS expenses_group_idx ON expenses (group_id)`
 // Neon (serverless Postgres) in production; PGlite (Postgres in WASM, stored in ./.pglite) locally.
 async function connect(): Promise<Query> {
   let q: Query
-  if (process.env.DATABASE_URL) {
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL // names the Vercel ↔ Neon integration sets
+  if (url) {
     const { neon } = await import('@neondatabase/serverless')
-    const sql = neon(process.env.DATABASE_URL)
+    const sql = neon(url)
     q = (text, params = []) => sql.query(text, params) as Promise<Row[]>
+  } else if (process.env.VERCEL) {
+    throw new Error('No database: connect Neon in Vercel → Storage so DATABASE_URL is set, then redeploy.')
   } else {
     const { PGlite } = await import('@electric-sql/pglite')
     const db = new PGlite('./.pglite')
